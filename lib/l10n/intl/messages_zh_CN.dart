@@ -275,6 +275,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "colorSchemes": MessageLookupByLibrary.simpleMessage("配色方案"),
     "columns": MessageLookupByLibrary.simpleMessage("列数"),
     "compatible": MessageLookupByLibrary.simpleMessage("兼容模式"),
+    "concordOhosFixedTun": MessageLookupByLibrary.simpleMessage(
+      "鸿蒙版 Concord 固定使用自带的 TUN 栈。",
+    ),
+    "concordOhosUnavailable": MessageLookupByLibrary.simpleMessage(
+      "鸿蒙版 Concord 暂不支持此功能。",
+    ),
     "configDataDetected": MessageLookupByLibrary.simpleMessage("检测到配置中存在数据"),
     "confirm": MessageLookupByLibrary.simpleMessage("确定"),
     "confirmClearAllData": MessageLookupByLibrary.simpleMessage("确定要清除所有数据？"),

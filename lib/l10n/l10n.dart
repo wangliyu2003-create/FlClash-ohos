@@ -1340,6 +1340,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Concord uses its own TUN stack on HarmonyOS.`
+  String get concordOhosFixedTun {
+    return Intl.message(
+      'Concord uses its own TUN stack on HarmonyOS.',
+      name: 'concordOhosFixedTun',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unavailable with Concord on HarmonyOS.`
+  String get concordOhosUnavailable {
+    return Intl.message(
+      'Unavailable with Concord on HarmonyOS.',
+      name: 'concordOhosUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Init`
   String get init {
     return Intl.message('Init', name: 'init', desc: '', args: []);

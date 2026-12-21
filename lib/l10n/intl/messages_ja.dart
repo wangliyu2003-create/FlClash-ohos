@@ -292,6 +292,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "colorSchemes": MessageLookupByLibrary.simpleMessage("カラースキーム"),
     "columns": MessageLookupByLibrary.simpleMessage("列数"),
     "compatible": MessageLookupByLibrary.simpleMessage("互換モード"),
+    "concordOhosFixedTun": MessageLookupByLibrary.simpleMessage(
+      "HarmonyOS 版 Concord は独自の TUN スタックを使用します。",
+    ),
+    "concordOhosUnavailable": MessageLookupByLibrary.simpleMessage(
+      "HarmonyOS 版 Concord では利用できません。",
+    ),
     "configDataDetected": MessageLookupByLibrary.simpleMessage(
       "設定内にデータが見つかりました",
     ),
