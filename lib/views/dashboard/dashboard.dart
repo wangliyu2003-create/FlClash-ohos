@@ -5,20 +5,27 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/icons/icons.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'widget_metrics.dart';
 import 'widget_registry.dart';
 import 'widgets/core_status_button.dart';
+import 'widgets/outbound_mode.dart';
+import 'widgets/phone_cards.dart';
+import 'widgets/quick_options.dart';
 import 'widgets/start_button.dart';
 
 typedef _IsEditWidgetBuilder = Widget Function(bool isEdit);
 
 class DashboardView extends ConsumerStatefulWidget {
-  const DashboardView({super.key});
+  const DashboardView({super.key, this.platform});
+
+  final SupportPlatform? platform;
 
   @override
   ConsumerState<DashboardView> createState() => _DashboardViewState();
@@ -32,6 +39,11 @@ class _DashboardViewState extends ConsumerState<DashboardView>
   late final _addSheetController = SnapSheetController(vsync: this);
   int _landingCount = 0;
 
+  SupportPlatform get _platform =>
+      widget.platform ?? SupportPlatform.currentPlatform;
+
+  bool get _phoneLayout => _platform == SupportPlatform.ohos;
+
   @override
   void initState() {
     super.initState();
@@ -44,15 +56,43 @@ class _DashboardViewState extends ConsumerState<DashboardView>
 
   void _syncAddedWidgets(List<DashboardWidget> dashboardWidgets) {
     bool onThisPlatform(DashboardWidget item) =>
-        item.platforms.contains(SupportPlatform.currentPlatform);
-    final shown = dashboardWidgets
-        .where(onThisPlatform)
-        .map((item) => item.widget)
-        .toSet();
+        item.platforms.contains(_platform);
+    final shown = _layoutWidgets(
+      dashboardWidgets,
+    ).where(onThisPlatform).toSet();
     _addedWidgetsNotifier.value = DashboardWidget.values
-        .where((item) => onThisPlatform(item) && !shown.contains(item.widget))
-        .map((item) => item.widget)
+        .where((item) => onThisPlatform(item) && !shown.contains(item))
+        .map(_gridItem)
         .toList();
+  }
+
+  List<DashboardWidget> _layoutWidgets(List<DashboardWidget> saved) =>
+      _phoneLayout && listEquals(saved, defaultDashboardWidgets)
+      ? const [
+          DashboardWidget.networkSpeed,
+          DashboardWidget.outboundMode,
+          DashboardWidget.vpnButton,
+          DashboardWidget.profiles,
+          DashboardWidget.proxyGroups,
+          DashboardWidget.networkDetection,
+          DashboardWidget.trafficUsage,
+          DashboardWidget.intranetIp,
+        ]
+      : saved;
+
+  GridItem _gridItem(DashboardWidget item) {
+    final gridItem = item.widget;
+    if (!_phoneLayout) return gridItem;
+    return GridItem(
+      key: gridItem.key,
+      crossAxisCellCount: DashboardGridBand.compact.columns,
+      child: switch (item) {
+        DashboardWidget.networkSpeed => const PhoneNetworkSpeed(),
+        DashboardWidget.outboundMode => const OutboundMode(horizontal: true),
+        DashboardWidget.vpnButton => const VpnButton(compact: true),
+        _ => gridItem.child,
+      },
+    );
   }
 
   @override
@@ -184,19 +224,18 @@ class _DashboardViewState extends ConsumerState<DashboardView>
     final hasProfile = ref.watch(
       profilesProvider.select((state) => state.isNotEmpty),
     );
-    final spacing = cardSpacing;
+    final phone = _phoneLayout;
+    final spacing = phone ? 8.0 : cardSpacing;
     final children = [
-      ...dashboardState.dashboardWidgets
-          .where(
-            (item) => item.platforms.contains(SupportPlatform.currentPlatform),
-          )
-          .map((item) => item.widget),
+      ..._layoutWidgets(
+        dashboardState.dashboardWidgets,
+      ).where((item) => item.platforms.contains(_platform)).map(_gridItem),
     ];
     return _buildIsEdit(
       (isEdit) => CommonScaffold(
         title: context.appLocalizations.dashboard,
         actions: _buildActions(isEdit),
-        floatingActionButton: hasProfile ? const StartButton() : null,
+        floatingActionButton: hasProfile && !phone ? const StartButton() : null,
         body: Align(
           alignment: Alignment.topCenter,
           // SingleChildScrollView snaps a bounce back to its edge whenever a
@@ -217,14 +256,16 @@ class _DashboardViewState extends ConsumerState<DashboardView>
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
-                            maxWidth: dashboardMaxGridWidth,
+                            maxWidth: phone ? 560 : dashboardMaxGridWidth,
                           ),
                           child: LayoutBuilder(
                             builder: (_, constraints) {
                               final band = DashboardGridBand.of(
                                 constraints.maxWidth,
                               );
-                              final columns = band.columns;
+                              final columns = phone
+                                  ? DashboardGridBand.compact.columns
+                                  : band.columns;
                               final grid = SuperGrid(
                                 key: key,
                                 editing: isEdit,
@@ -246,6 +287,14 @@ class _DashboardViewState extends ConsumerState<DashboardView>
                                     ? BackLayerScope(
                                         onBack: _handleExitEdit,
                                         child: grid,
+                                      )
+                                    : phone
+                                    ? Column(
+                                        spacing: spacing,
+                                        children: [
+                                          const PhoneStatusCard(),
+                                          grid,
+                                        ],
                                       )
                                     : grid,
                               );

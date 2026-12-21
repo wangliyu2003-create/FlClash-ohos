@@ -6,7 +6,9 @@ import 'package:fl_clash/views/views.dart';
 import 'package:material_ui/material_ui.dart';
 
 class Navigation implements NavigationPort {
-  static Navigation? _instance;
+  const Navigation(this.platform);
+
+  final SupportPlatform platform;
 
   @override
   List<NavigationItem> getItems({
@@ -18,15 +20,17 @@ class Navigation implements NavigationPort {
         keep: false,
         glyph: AppGlyphs.dashboard,
         label: PageLabel.dashboard,
-        builder: (_) =>
-            const DashboardView(key: GlobalObjectKey(PageLabel.dashboard)),
+        builder: (_) => DashboardView(
+          key: const GlobalObjectKey(PageLabel.dashboard),
+          platform: platform,
+        ),
       ),
       NavigationItem(
         glyph: AppGlyphs.proxies,
         label: PageLabel.proxies,
         builder: (_) =>
             const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
-        modes: hasProxies
+        modes: hasProxies || platform == SupportPlatform.ohos
             ? [NavigationItemMode.mobile, NavigationItemMode.desktop]
             : [],
       ),
@@ -80,13 +84,6 @@ class Navigation implements NavigationPort {
       ),
     ];
   }
-
-  Navigation._internal();
-
-  factory Navigation() {
-    _instance ??= Navigation._internal();
-    return _instance!;
-  }
 }
 
-final navigation = Navigation();
+final navigation = Navigation(SupportPlatform.currentPlatform);

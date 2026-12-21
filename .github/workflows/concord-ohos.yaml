@@ -47,13 +47,13 @@ jobs:
       - run: flutter pub get
       - name: Check Dart format
         run: dart format --output=none --set-exit-if-changed lib test tool plugins setup.dart
-      - name: Generate localized strings and test the adapter
+      - name: Generate localized strings and test the adapter and UI
         run: |
           set -euo pipefail
           trap 'git restore -- pubspec.yaml' EXIT
           yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.rust_api.build_assets = false' pubspec.yaml
           dart run intl_utils:generate
-          flutter test --no-pub test/core/ohos_concord_test.dart
+          flutter test --no-pub test/core/ohos_concord_test.dart test/providers/state_derived_test.dart test/views/dashboard/phone_cards_test.dart
       - name: Check the application and package the HAP
         run: |
           flutter analyze --no-fatal-infos

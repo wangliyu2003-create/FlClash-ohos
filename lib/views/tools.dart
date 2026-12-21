@@ -67,10 +67,17 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         const _ThemeItem(),
         const _BackupItem(),
         if (system.isDesktop) const _HotkeyItem(),
-        if (system.isAndroid || system.isOhos) const _AccessItem(),
-        const _AdvancedConfigItem(),
+        if (system.isAndroid) const _AccessItem(),
+        if (!system.isOhos) const _AdvancedConfigItem(),
         const _GeneralItem(),
       ],
+    );
+  }
+
+  List<Widget> _getCoreList() {
+    return generateSection(
+      title: context.appLocalizations.core,
+      items: [const _AdvancedConfigItem(), const _AccessItem()],
     );
   }
 
@@ -96,6 +103,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           );
         },
       ),
+      if (system.isOhos) ..._getCoreList(),
       ..._getSettingList(),
       ..._getOtherList(appSetting.developerMode),
     ];

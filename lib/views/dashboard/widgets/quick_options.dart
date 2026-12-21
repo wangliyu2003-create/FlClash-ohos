@@ -19,6 +19,7 @@ class _QuickSwitchCard extends StatelessWidget {
     required this.selector,
     required this.onChanged,
     required this.sheetBuilder,
+    this.compact = false,
   });
 
   final String label;
@@ -26,6 +27,7 @@ class _QuickSwitchCard extends StatelessWidget {
   final ProviderListenable<bool> selector;
   final void Function(WidgetRef ref, bool value) onChanged;
   final WidgetBuilder sheetBuilder;
+  final bool compact;
 
   /// A shrink-wrapped Switch still lays out 4 above and below its track, so
   /// the row may poke into the header's box while the track stays under it.
@@ -33,6 +35,64 @@ class _QuickSwitchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final enabled = ref.watch(selector);
+          final l10n = context.appLocalizations;
+          final colors = context.colorScheme;
+          return CommonCard(
+            shape: AppShape.xxl,
+            onPressed: () => showSheet(context: context, builder: sheetBuilder),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              spacing: 12,
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: enabled
+                        ? colors.primary
+                        : colors.surfaceContainerHighest,
+                    shape: AppShape.full,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: GlyphIcon(
+                      glyph,
+                      color: enabled
+                          ? colors.onPrimary
+                          : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: context.textTheme.titleMedium?.toSoftBold,
+                      ),
+                      Text(
+                        enabled ? l10n.enabled : l10n.disabled,
+                        style: context.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Semantics(
+                  label: label,
+                  child: Switch(
+                    value: enabled,
+                    onChanged: (value) => onChanged(ref, value),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
     final inset = DashboardWidgetMetrics.insetOf(context);
     final lineHeight =
         globalState.measure.bodyMediumHeight *
@@ -164,12 +224,15 @@ class SystemProxyButton extends StatelessWidget {
 }
 
 class VpnButton extends StatelessWidget {
-  const VpnButton({super.key});
+  const VpnButton({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return _QuickSwitchCard(
       label: 'VPN',
+      compact: compact,
       glyph: AppGlyphs.vpn,
       sheetBuilder: (_) => const _NetworkSheet(
         title: 'VPN',

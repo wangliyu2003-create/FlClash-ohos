@@ -117,7 +117,7 @@ class _HomeShell extends ConsumerWidget {
                         onSelected: (index) {
                           _handleToPage(navigationItems[index].label, ref);
                         },
-                        trailing: hasProfile && isDashboard
+                        trailing: hasProfile && isDashboard && !system.isOhos
                             ? const StartButton()
                             : null,
                       ),

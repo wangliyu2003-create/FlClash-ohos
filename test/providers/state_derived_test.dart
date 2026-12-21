@@ -234,6 +234,36 @@ void main() {
     expect(groups.last.all.map((proxy) => proxy.name), ['a', 'b']);
   });
 
+  test('HarmonyOS keeps the proxies tab while an imported profile loads', () {
+    navigationPort = const Navigation(SupportPlatform.ohos);
+    container
+        .read(viewSizeProvider.notifier)
+        .update((_) => const Size(390, 844));
+    container.read(initProvider.notifier).value = true;
+
+    Iterable<PageLabel> labels() => container
+        .read(currentNavigationItemsStateProvider)
+        .value
+        .map((item) => item.label);
+    expect(labels(), contains(PageLabel.proxies));
+
+    container
+        .read(profilesProvider.notifier)
+        .put(const Profile(id: 1, autoUpdateDuration: Duration.zero));
+    expect(labels(), contains(PageLabel.proxies));
+
+    container.read(groupsProvider.notifier).value = const [
+      Group(name: 'Select', type: GroupType.Selector, hidden: false),
+    ];
+    expect(labels(), contains(PageLabel.proxies));
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((config) => config.copyWith(mode: Mode.direct));
+    expect(container.read(currentGroupsStateProvider).value, isEmpty);
+    expect(labels(), contains(PageLabel.proxies));
+  });
+
   test('navigation providers select items for width and current page', () {
     container
         .read(viewSizeProvider.notifier)

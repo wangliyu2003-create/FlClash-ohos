@@ -23,13 +23,72 @@ const _selectDuration = Duration(milliseconds: 320);
 const _selectCurve = Curves.easeInOutCubic;
 
 class OutboundMode extends ConsumerWidget {
-  const OutboundMode({super.key});
+  const OutboundMode({super.key, this.horizontal = false});
+
+  final bool horizontal;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
+    if (horizontal) {
+      return CommonCard(
+        shape: AppShape.xxl,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            InfoHeader(
+              padding: EdgeInsets.zero,
+              info: Info(
+                label: context.appLocalizations.outboundMode,
+                glyph: AppGlyphs.split,
+              ),
+            ),
+            Row(
+              spacing: 4,
+              children: [
+                for (final item in Mode.values)
+                  Expanded(
+                    child: Semantics(
+                      selected: mode == item,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: mode == item
+                              ? context.colorScheme.primary
+                              : context.colorScheme.surfaceContainerHighest,
+                          foregroundColor: mode == item
+                              ? context.colorScheme.onPrimary
+                              : context.colorScheme.onSurfaceVariant,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          shape: mode == item ? AppShape.full : AppShape.md,
+                        ),
+                        onPressed: () => ref
+                            .read(setupActionProvider.notifier)
+                            .changeMode(item),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 2,
+                          children: [
+                            GlyphIcon(_glyphOf(item), size: 16),
+                            Text(
+                              item.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     final inset = DashboardWidgetMetrics.insetOf(context);
     final radius = DashboardWidgetMetrics.radiusOf(context);
     final pillInset = min(_pillInset.mAp, inset);

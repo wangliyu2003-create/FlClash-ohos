@@ -121,10 +121,33 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       proxiesStyleSettingProvider.select((state) => state.type),
     );
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
+    final canReload =
+        system.isOhos &&
+        ref.watch(
+          currentProfileProvider.select((profile) => profile != null),
+        ) &&
+        ref.watch(
+          patchClashConfigProvider.select(
+            (config) => config.mode != Mode.direct,
+          ),
+        ) &&
+        ref.watch(
+          currentGroupsStateProvider.select((state) => state.value.isEmpty),
+        );
     return CommonScaffold(
       isLoading: isLoading,
       resizeToAvoidBottomInset: false,
-      primaryAction: _buildPrimaryAction(),
+      primaryAction: canReload
+          ? IconButtonData(
+              glyph: AppGlyphs.refresh,
+              tooltip: context.appLocalizations.retry,
+              onPressed: isLoading
+                  ? null
+                  : () => ref
+                        .read(setupActionProvider.notifier)
+                        .applyProfile(force: true),
+            )
+          : _buildPrimaryAction(),
       iconActions: [
         if (_isTab)
           IconButtonData(

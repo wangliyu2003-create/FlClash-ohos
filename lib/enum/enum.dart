@@ -439,7 +439,7 @@ enum DashboardWidget {
   trafficUsage,
   networkDetection,
   tunButton(platforms: desktopPlatforms),
-  vpnButton(platforms: [SupportPlatform.Android]),
+  vpnButton(platforms: [SupportPlatform.Android, SupportPlatform.ohos]),
   systemProxyButton(platforms: desktopPlatforms),
   intranetIp,
   memoryInfo,

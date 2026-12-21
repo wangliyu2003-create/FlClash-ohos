@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:fl_clash/common/task.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/ohos_concord.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,6 +44,60 @@ void main() {
     expect((source['whole'] as Map)['options'], {
       'testUrl': 'https://example.com/',
     });
+  });
+
+  test('Concord proxy groups decode into the selectable app entries', () async {
+    final core = OhosConcord(
+      (request) async => {
+        'id': request['id'],
+        'result': request['method'] == 'proxy.groups'
+            ? {
+                'order': ['GLOBAL', 'Select'],
+                'groups': [
+                  {
+                    'name': 'GLOBAL',
+                    'type': 'Selector',
+                    'hidden': true,
+                    'all': ['DIRECT', 'Select'],
+                    'testUrl': '',
+                  },
+                  {
+                    'name': 'Select',
+                    'type': 'Selector',
+                    'hidden': false,
+                    'now': 'Example',
+                    'all': ['Example', 'DIRECT'],
+                    'testUrl': 'https://example.com/',
+                  },
+                ],
+                'nodes': [
+                  {'name': 'Example', 'type': 'Socks5'},
+                  {'name': 'DIRECT', 'type': 'Direct'},
+                ],
+              }
+            : <String, Object?>{},
+      },
+      (_) {},
+    );
+
+    final response = await core.invoke(
+      const CoreMethodCall(method: CoreMethod.getProxies),
+    );
+    final groups = await buildGroups(
+      ComputeGroupsState(
+        proxiesData: ProxiesData.fromJson(
+          response.unwrap<Map<String, Object?>>()!,
+        ),
+        sortType: ProxiesSortType.none,
+        delayMap: const {},
+        selectedMap: const {},
+        defaultTestUrl: 'https://example.com/',
+      ),
+    );
+    final group = groups.singleWhere((item) => item.name == 'Select');
+    expect(group.hidden, isFalse);
+    expect(group.now, 'Example');
+    expect(group.all.map((node) => node.name), ['Example', 'DIRECT']);
   });
 
   test(
