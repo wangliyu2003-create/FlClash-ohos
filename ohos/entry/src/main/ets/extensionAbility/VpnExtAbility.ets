@@ -2,7 +2,7 @@ import { vpnExtension, VpnExtensionAbility, connection } from '@kit.NetworkKit'
 import { Want } from '@kit.AbilityKit'
 import { rpc } from '@kit.IPCKit'
 import { adoptConcordTunFd, setConcordPlatformHost } from 'core'
-import { AccessControlMode, SetupParams, VpnOptions } from '../models/State'
+import { AccessControlMode, VpnOptions } from '../models/State'
 import { ChunkedSender, ChunkedReader } from '../utils/Rpc'
 import ConcordSession from '../utils/ConcordSession'
 import AbilityConstant from '@ohos.app.ability.AbilityConstant'
@@ -15,11 +15,6 @@ const DNS6 = 'fdfe:dcba:9876::2'
 const NET_ANY = '0.0.0.0'
 const NET_ANY6 = '::'
 const VPN_MTU = 9000
-
-interface InitParams {
-  'home-dir': string
-  version: number
-}
 
 interface CoreInit {
   home: string
@@ -331,14 +326,16 @@ export default class VpnExtAbility extends VpnExtensionAbility {
   }
 
   handleQuickSetup(initParams: string, setupParams: string, remote: rpc.RemoteObject): void {
-    const init = JSON.parse(initParams) as InitParams
-    const setup = JSON.parse(setupParams) as SetupParams | null
-    const config: CoreInit = { home: init['home-dir'], sdkInt: init.version }
+    const init = JSON.parse(initParams) as Record<string, string | number>
+    const setup = JSON.parse(setupParams) as Record<string, string | Record<string, string>> | null
+    const config: CoreInit = { home: init['home-dir'] as string, sdkInt: init['version'] as number }
+    const selection = setup === null ? undefined : setup['selected-map'] as Record<string, string> | undefined
+    const testUrl = setup === null ? undefined : setup['test-url'] as string | undefined
     const apply: ApplyParams = {
       source: { whole: {
         path: `${config.home}/config.yaml`,
-        selection: setup?.['selected-map'] ?? {},
-        options: { testUrl: setup?.['test-url'] ?? '' },
+        selection: selection ?? {},
+        options: { testUrl: testUrl ?? '' },
       } },
     }
     this.schedule(async () => {

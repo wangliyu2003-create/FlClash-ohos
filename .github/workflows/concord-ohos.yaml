@@ -55,7 +55,7 @@ jobs:
       - name: Check the application and package the HAP
         run: |
           flutter analyze --no-fatal-infos
-          dart setup.dart ohos --env stable --arch arm64 --targets hap
+          dart setup.dart ohos --env stable --arch arm64 --targets hap --verbose
       - name: Verify the packaged native library
         run: |
           set -euo pipefail
