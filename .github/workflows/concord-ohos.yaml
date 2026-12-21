@@ -19,6 +19,7 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: '1.100.0'
       FLCLASH_RELEASE_REPOSITORY: ${{ github.repository }}
+      GIT_LFS_SKIP_SMUDGE: '1'
     steps:
       - uses: actions/checkout@v4
         with:
