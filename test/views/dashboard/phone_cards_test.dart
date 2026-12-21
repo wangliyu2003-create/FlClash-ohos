@@ -1,9 +1,10 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/views/dashboard/widgets/outbound_mode.dart';
+import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/widgets/phone_cards.dart';
-import 'package:fl_clash/views/dashboard/widgets/quick_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,31 +16,33 @@ void main() {
   testWidgets('phone cards fit a narrow screen and keep mode and VPN actions', (
     tester,
   ) async {
+    const size = Size(320, 740);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        dashboardStateProvider.overrideWithValue(
+          const DashboardState(
+            dashboardWidgets: [
+              DashboardWidget.networkSpeed,
+              DashboardWidget.outboundMode,
+              DashboardWidget.vpnButton,
+            ],
+          ),
+        ),
+      ],
     );
     addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(viewSizeProvider.notifier).value = size;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: const TestApp(
-          child: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 300,
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      PhoneStatusCard(),
-                      PhoneNetworkSpeed(),
-                      OutboundMode(horizontal: true),
-                      VpnButton(compact: true),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+          child: DashboardView(platform: SupportPlatform.ohos),
         ),
       ),
     );

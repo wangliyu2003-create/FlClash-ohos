@@ -72,7 +72,7 @@ class OutboundMode extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           spacing: 2,
                           children: [
-                            GlyphIcon(_glyphOf(item), size: 16),
+                            GlyphIcon(_glyphOf(item), size: 16, fill: 1),
                             Text(
                               item.label,
                               maxLines: 1,

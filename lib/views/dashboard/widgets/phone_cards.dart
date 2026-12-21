@@ -159,7 +159,7 @@ class PhoneStatusCard extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: InkWell(
-                        borderRadius: AppRadius.sm,
+                        customBorder: AppShape.sm,
                         onTap: profile == null
                             ? showAddProfilePage
                             : () => showProfileDetailSheet(context),
