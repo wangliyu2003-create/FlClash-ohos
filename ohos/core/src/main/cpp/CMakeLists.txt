@@ -13,13 +13,9 @@ if (NOT "${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
     add_link_options(-flto -Wl,--gc-sections)
 endif ()
 
-set(LIB_CLASH_PATH "${CMAKE_SOURCE_DIR}/../../../libs/${OHOS_ARCH}/libclash.so")
-set(LIB_CLASH_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/../cpp/includes/${OHOS_ARCH}")
-
-include_directories(${LIB_CLASH_INCLUDE_DIR})
-link_directories(${CMAKE_SOURCE_DIR}/../../../libs/${OHOS_ARCH})
-add_library(${CMAKE_PROJECT_NAME} SHARED
-        core.cpp)
-target_link_libraries(${CMAKE_PROJECT_NAME}
-        libace_napi.z.so
-        clash)
+add_library(concord SHARED IMPORTED)
+set_target_properties(concord PROPERTIES IMPORTED_LOCATION
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/${OHOS_ARCH}/libconcord.so")
+add_library(core SHARED concord_session.cpp)
+target_compile_features(core PRIVATE cxx_std_17)
+target_link_libraries(core PRIVATE libace_napi.z.so concord)

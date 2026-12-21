@@ -1,0 +1,79 @@
+name: Concord HarmonyOS HAP
+
+on:
+  push:
+    branches: [concord-ohos]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: concord-ohos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hap:
+    if: github.repository == 'wangliyu2003-create/FlClash-ohos' && github.ref == 'refs/heads/concord-ohos'
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.0'
+      FLCLASH_RELEASE_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out Concord
+        run: git submodule update --init concord
+      - name: Install the Rust OHOS target
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-unknown-linux-ohos
+      - name: Set up HarmonyOS SDK
+        uses: ErBWs/setup-ohos@v2.0.0
+        with:
+          version: 26.0.0.821
+          cache: true
+      - name: Set up HarmonyOS Flutter
+        uses: tljk/flutter-action@main
+        with:
+          channel: oh-3.47.7-preview
+          flutter-version: 3.47.7+ohos-0.0.1-pre
+          git-source: https://gitcode.com/CPF-Flutter/flutter_flutter.git
+          cache: true
+          cache-key: concord-ohos-flutter-${{ hashFiles('.github/revert_flutter_ohos.sh') }}
+          pub-cache: true
+      - run: bash .github/revert_flutter_ohos.sh
+      - run: flutter pub get
+      - name: Generate localized strings and test the adapter
+        run: |
+          set -euo pipefail
+          trap 'git restore -- pubspec.yaml' EXIT
+          yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.rust_api.build_assets = false' pubspec.yaml
+          dart run intl_utils:generate
+          flutter test --no-pub test/core/ohos_concord_test.dart
+      - name: Check the application and package the HAP
+        run: |
+          flutter analyze --no-fatal-infos
+          dart setup.dart ohos --env stable --arch arm64 --targets hap
+      - name: Verify the packaged native library
+        run: |
+          set -euo pipefail
+          hap="$(find dist -name '*.hap' -print -quit)"
+          if [ -z "$hap" ]; then
+            echo 'The OHOS build did not produce a HAP' >&2
+            exit 1
+          fi
+          unzip -Z1 "$hap" > hap-contents.txt
+          grep -E '(^|/)arm64-v8a/libconcord\.so$' hap-contents.txt
+          if grep -E '(^|/)libclash\.so$' hap-contents.txt; then
+            echo 'The HAP still contains the old core' >&2
+            exit 1
+          fi
+          sha256sum "$hap" > dist/SHA256SUMS-concord
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-ohos-Concord-arm64-build
+          path: |
+            dist/**/*.hap
+            dist/SHA256SUMS-concord
+          if-no-files-found: error

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/event.dart';
 import 'package:fl_clash/core/method.dart';
+import 'package:fl_clash/core/ohos_concord.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
@@ -30,6 +31,7 @@ class Service {
 
   final ObserverList<ServiceListener> _listeners =
       ObserverList<ServiceListener>();
+  OhosConcord? _concord;
 
   factory Service() {
     _instance ??= Service._internal();
@@ -38,25 +40,23 @@ class Service {
 
   Service._internal() {
     methodChannel = const MethodChannel('$packageName/service');
+    if (system.isOhos) {
+      _concord = OhosConcord((frame) => _invokeJson(frame), _dispatchEvent);
+    }
     methodChannel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'event':
           final data = call.arguments as String? ?? '';
+          final concord = _concord;
+          if (concord != null) {
+            await concord.onFrame(data);
+            return;
+          }
           final methodCall = CoreMethodCall.fromJson(
             Map<String, Object?>.from(json.decode(data) as Map),
           );
           for (final event in coreEventsFromData(methodCall.arguments)) {
-            for (final listener in List.of(_listeners)) {
-              try {
-                listener.onServiceEvent(event);
-              } catch (error) {
-                commonPrint.log(
-                  'Unable to dispatch Android Core event '
-                  '${event.type.name}: $error',
-                  logLevel: LogLevel.error,
-                );
-              }
-            }
+            _dispatchEvent(event);
           }
           break;
         default:
@@ -65,16 +65,37 @@ class Service {
     });
   }
 
-  Future<CoreMethodResponse?> invokeMethod(CoreMethodCall call) async {
+  void _dispatchEvent(CoreEvent event) {
+    for (final listener in List.of(_listeners)) {
+      try {
+        listener.onServiceEvent(event);
+      } catch (error) {
+        commonPrint.log(
+          'Unable to dispatch Core event ${event.type.name}: $error',
+          logLevel: LogLevel.error,
+        );
+      }
+    }
+  }
+
+  Future<Object?> _invokeJson(Object value) async {
     final data = await methodChannel.invokeMethod<Uint8List>(
       'invokeMethod',
-      json.encode(call),
+      json.encode(value),
     );
     if (data == null) {
       return null;
     }
-    final dataJson = await _decodeResponse(data);
-    return CoreMethodResponse.fromJson(dataJson as Map<String, dynamic>);
+    return _decodeResponse(data);
+  }
+
+  Future<CoreMethodResponse?> invokeMethod(CoreMethodCall call) async {
+    final concord = _concord;
+    if (concord != null) return concord.invoke(call);
+    final response = await _invokeJson(call);
+    return response == null
+        ? null
+        : CoreMethodResponse.fromJson(response as Map<String, dynamic>);
   }
 
   Future<bool> start() async {
@@ -98,7 +119,11 @@ class Service {
   }
 
   Future<bool> shutdown() async {
-    return await methodChannel.invokeMethod<bool>('shutdown') ?? true;
+    try {
+      return await methodChannel.invokeMethod<bool>('shutdown') ?? true;
+    } finally {
+      _concord?.reset();
+    }
   }
 
   Future<DateTime?> getRunTime() async {

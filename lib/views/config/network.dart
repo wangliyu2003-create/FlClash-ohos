@@ -13,8 +13,10 @@ typedef _VpnUpdate<T> = VpnProps Function(VpnProps state, T value);
 
 typedef _NetworkUpdate<T> = NetworkProps Function(NetworkProps state, T value);
 
-typedef _TunUpdate<T> =
-    PatchClashConfig Function(PatchClashConfig state, T value);
+typedef _TunUpdate<T> = PatchClashConfig Function(
+  PatchClashConfig state,
+  T value,
+);
 
 ConfigWriter<T> _vpnWriter<T>(_VpnUpdate<T> update) {
   return (ref, value) => ref
@@ -182,6 +184,13 @@ class TunStackItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
+    if (system.isOhos) {
+      final labels = context.appLocalizations;
+      return ListItem(
+        title: Text(labels.stackMode),
+        subtitle: Text(labels.concordOhosFixedTun),
+      );
+    }
     return ConfigOptionsItem<TunStack>(
       title: (l) => l.stackMode,
       options: TunStack.values,
@@ -398,9 +407,8 @@ class NetworkListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ).copyWith(top: context.contentTopPadding, bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16)
+          .copyWith(top: context.contentTopPadding, bottom: 16),
       children: [
         if (system.isAndroid || system.isOhos) const VpnSections(),
         if (system.isDesktop) const SystemProxySection(),

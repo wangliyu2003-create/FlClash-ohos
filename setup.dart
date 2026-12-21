@@ -85,6 +85,7 @@ Future<void> main(List<String> args) async {
     rootDir,
     arch,
     androidArch: androidArch,
+    ohosSign: results['ohos-sign'] as bool,
     verbose: verbose,
   );
   exit(exitCode);
@@ -107,7 +108,12 @@ ArgParser createSetupArgParser() {
       'arch',
       valueHelp: 'arm,arm64,amd64',
       allowed: ['arm', 'arm64', 'amd64'],
-      help: 'Target architecture (Android only)',
+      help: 'Target architecture (Android and HarmonyOS)',
+    )
+    ..addFlag(
+      'ohos-sign',
+      negatable: false,
+      help: 'Use the local DevEco signing configuration for HarmonyOS',
     )
     ..addFlag(
       'verbose',
@@ -120,6 +126,7 @@ ArgParser createSetupArgParser() {
 List<String> createFlutterBuildArgs({
   required String platform,
   required bool verbose,
+  bool ohosSign = false,
 }) {
   final flutterBuildArgs = <String>[
     if (verbose) 'verbose',
@@ -128,14 +135,21 @@ List<String> createFlutterBuildArgs({
   if (platform == 'android') {
     flutterBuildArgs.add('split-per-abi');
   }
-  if (platform == 'ohos') {
+  if (platform == 'ohos' && !ohosSign) {
     flutterBuildArgs.add('no-codesign');
   }
   return flutterBuildArgs;
 }
 
-Map<String, String> createBuildEnvironment(String env) {
-  return {'APP_ENV': env};
+Map<String, String> createBuildEnvironment(
+  String env, {
+  String? releaseRepository,
+}) {
+  return {
+    'APP_ENV': env,
+    if (releaseRepository != null && releaseRepository.isNotEmpty)
+      'FLCLASH_RELEASE_REPOSITORY': releaseRepository,
+  };
 }
 
 /// Packages whose build hook `pubspec.yaml` turns into a no-op.
@@ -171,14 +185,23 @@ Future<int> _package(
   String rootDir,
   String arch, {
   String? androidArch,
+  required bool ohosSign,
   required bool verbose,
 }) async {
   final file = File(p.join(rootDir, 'env.json'));
-  await file.writeAsString(jsonEncode(createBuildEnvironment(env)));
+  await file.writeAsString(
+    jsonEncode(
+      createBuildEnvironment(
+        env,
+        releaseRepository: Platform.environment['FLCLASH_RELEASE_REPOSITORY'],
+      ),
+    ),
+  );
 
   final flutterBuildArgs = createFlutterBuildArgs(
     platform: platform,
     verbose: verbose,
+    ohosSign: ohosSign,
   );
   final descriptionArgs = <String>[];
   if (platform != 'android' && platform != 'ohos') {

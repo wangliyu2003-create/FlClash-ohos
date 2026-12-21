@@ -79,9 +79,8 @@ class ResourcesView extends ConsumerWidget {
     return CommonScaffold(
       title: context.appLocalizations.resources,
       body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-        ).copyWith(top: context.appBarInset, bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16)
+            .copyWith(top: context.appBarInset, bottom: 16),
         children: [
           generateSectionV3(
             title: appLocalizations.geoOptions,
@@ -238,6 +237,13 @@ class _GeoResourceListItemState extends ConsumerState<_GeoResourceListItem> {
       future: _fileInfoFuture,
       builder: (context, snapshot) {
         final fileInfo = snapshot.data;
+        if (system.isOhos && widget.type == GeoResource.GEOIP) {
+          return DecorationListItem(
+            minVerticalPadding: 8,
+            title: Text(widget.type.name),
+            subtitle: Text(context.appLocalizations.concordOhosUnavailable),
+          );
+        }
         return DecorationListItem(
           minVerticalPadding: 8,
           contentPadding: const EdgeInsets.only(left: 16, right: 0),

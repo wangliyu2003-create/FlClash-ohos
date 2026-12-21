@@ -167,6 +167,8 @@
   "requests": "Запросы",
   "recentRequests": "Последние запросы",
   "findProcessMode": "Поиск процесса",
+  "concordOhosFixedTun": "Concord использует собственный стек TUN в HarmonyOS.",
+  "concordOhosUnavailable": "Недоступно в Concord для HarmonyOS.",
   "init": "Инициализация",
   "infiniteTime": "Бессрочно",
   "connections": "Соединения",

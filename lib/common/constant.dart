@@ -118,7 +118,10 @@ const systemDnsRecordKey = 'system_dns_record';
 const bootRecordKey = 'boot_record';
 const defaultSystemDnsFallback = '223.5.5.5';
 const double dialogCommonWidth = 300;
-const repository = 'tljk/FlClash-ohos';
+const repository = String.fromEnvironment(
+  'FLCLASH_RELEASE_REPOSITORY',
+  defaultValue: 'tljk/FlClash-ohos',
+);
 const maxMobileWidth = 600;
 const maxLaptopWidth = 840;
 const defaultTestUrl = 'https://www.gstatic.com/generate_204';

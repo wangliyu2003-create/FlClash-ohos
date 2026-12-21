@@ -2,6 +2,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import 'build_cache.dart';
+import 'concord_builder.dart';
 import 'error.dart';
 import 'fingerprint.dart';
 import 'go_builder.dart';
@@ -72,17 +73,17 @@ class BuildReport {
 Future<BuildReport> buildPlatform(BuildRequest request) async {
   final stopwatch = Stopwatch()..start();
   final target = request.target;
+  if (target.goos == 'openharmony') {
+    if (request.openHarmonyToolchain == null) {
+      throw BuildException('OpenHarmony target $target needs an NDK toolchain');
+    }
+    return buildHarmonyConcord(request);
+  }
   if (target.isLib) {
     switch (target.goos) {
       case 'android':
         if (request.androidToolchain == null) {
           throw BuildException('Android target $target needs an NDK toolchain');
-        }
-      case 'openharmony':
-        if (request.openHarmonyToolchain == null) {
-          throw BuildException(
-            'OpenHarmony target $target needs an NDK toolchain',
-          );
         }
       default:
         throw BuildException('Unknown GOOS: $target.goos');

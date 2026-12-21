@@ -167,6 +167,8 @@
   "requests": "Requests",
   "recentRequests": "Recent requests",
   "findProcessMode": "Find process",
+  "concordOhosFixedTun": "Concord uses its own TUN stack on HarmonyOS.",
+  "concordOhosUnavailable": "Unavailable with Concord on HarmonyOS.",
   "init": "Init",
   "infiniteTime": "Never expires",
   "connections": "Connections",

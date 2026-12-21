@@ -363,7 +363,7 @@ class GeneralView extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _connectionItems() {
+  List<Widget> _connectionItems(BuildContext context) {
     return [
       const TestUrlItem(),
       _clashToggle(
@@ -386,6 +386,11 @@ class GeneralView extends ConsumerWidget {
                 ? FindProcessMode.always
                 : FindProcessMode.off,
           ),
+        )
+      else
+        ListItem(
+          title: Text(context.appLocalizations.findProcessMode),
+          subtitle: Text(context.appLocalizations.concordOhosUnavailable),
         ),
       _appSettingToggle(
         title: (l) => l.autoCloseConnections,
@@ -476,9 +481,8 @@ class GeneralView extends ConsumerWidget {
     return BaseScaffold(
       title: appLocalizations.general,
       body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-        ).copyWith(top: context.appBarInset, bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16)
+            .copyWith(top: context.appBarInset, bottom: 16),
         children: [
           generateSectionV3(
             title: appLocalizations.startupAndBackground,
@@ -494,7 +498,7 @@ class GeneralView extends ConsumerWidget {
           ),
           generateSectionV3(
             title: appLocalizations.connection,
-            items: _connectionItems(),
+            items: _connectionItems(context),
           ),
           generateSectionV3(title: appLocalizations.core, items: _coreItems()),
           generateSectionV3(

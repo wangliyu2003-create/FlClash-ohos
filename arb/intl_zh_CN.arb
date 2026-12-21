@@ -167,6 +167,8 @@
   "requests": "请求",
   "recentRequests": "最近请求",
   "findProcessMode": "查找进程",
+  "concordOhosFixedTun": "鸿蒙版 Concord 固定使用自带的 TUN 栈。",
+  "concordOhosUnavailable": "鸿蒙版 Concord 暂不支持此功能。",
   "init": "初始化",
   "infiniteTime": "长期有效",
   "connections": "连接",

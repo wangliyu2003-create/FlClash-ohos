@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - '**'
+      - '!concord-ohos'
     tags:
       - 'v*'
   workflow_dispatch:

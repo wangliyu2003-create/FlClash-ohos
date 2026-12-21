@@ -1,10 +1,10 @@
 import { vpnExtension, VpnExtensionAbility, connection } from '@kit.NetworkKit'
 import { Want } from '@kit.AbilityKit'
 import { rpc } from '@kit.IPCKit'
-import { deviceInfo } from '@kit.BasicServicesKit'
-import { setEventListener, invokeMethod, startTUN, stopTun, forceGC, updateDns, quickSetup } from 'core'
-import { AccessControlMode, VpnOptions } from '../models/State'
+import { adoptConcordTunFd, setConcordPlatformHost } from 'core'
+import { AccessControlMode, SetupParams, VpnOptions } from '../models/State'
 import { ChunkedSender, ChunkedReader } from '../utils/Rpc'
+import ConcordSession from '../utils/ConcordSession'
 import AbilityConstant from '@ohos.app.ability.AbilityConstant'
 import NetworkManager from '../managers/NetworkManager'
 
@@ -14,6 +14,51 @@ const DNS = '172.19.0.2'
 const DNS6 = 'fdfe:dcba:9876::2'
 const NET_ANY = '0.0.0.0'
 const NET_ANY6 = '::'
+const VPN_MTU = 9000
+
+interface InitParams {
+  'home-dir': string
+  version: number
+}
+
+interface CoreInit {
+  home: string
+  sdkInt: number
+}
+
+interface WholeProfile {
+  path: string
+  selection: Record<string, string>
+  options: ProfileOptions
+}
+
+interface ProfileOptions {
+  testUrl: string
+}
+
+interface ProfileSource {
+  whole: WholeProfile
+}
+
+interface ApplyParams {
+  source: ProfileSource
+}
+
+interface InheritedTun {
+  kind: string
+  handle: number
+}
+
+interface StartTun {
+  source: InheritedTun
+  mtu: number
+  address: string[]
+  dns: string[]
+}
+
+interface NetworkUpdate {
+  dnsServers: string[]
+}
 
 export enum RPCType {
   invokeMethod,
@@ -85,18 +130,21 @@ export default class VpnExtAbility extends VpnExtensionAbility {
   private networkManager: NetworkManager | undefined
   private runTime: number = 0
   private sender: ChunkedSender = new ChunkedSender()
+  private control: ConcordSession = new ConcordSession()
+  private app: ConcordSession = new ConcordSession()
+  private transition: Promise<void> = Promise.resolve()
 
   onCreate(want: Want): void {
     this.vpnConnection = vpnExtension.createVpnConnection(this.context)
     this.networkManager = new NetworkManager()
+    setConcordPlatformHost(null)
   }
 
   onDestroy(): void {
-    (this.vpnId ? stopTun() : Promise.resolve()).finally(() => {
-      this.vpnConnection?.destroy().then(() => {
-        this.vpnId = undefined
-        this.networkManager?.unsubscribe()
-      })
+    this.app.close()
+    this.schedule(() => this.stopService()).finally(() => {
+      this.control.close()
+      setConcordPlatformHost()
     })
   }
 
@@ -106,11 +154,13 @@ export default class VpnExtAbility extends VpnExtensionAbility {
   }
 
   onDisconnect(want: Want): void {
-    setEventListener()
+    this.app.close()
   }
 
   onMemoryLevel(level: AbilityConstant.MemoryLevel): void {
-    if (level === AbilityConstant.MemoryLevel.MEMORY_LEVEL_CRITICAL) forceGC()
+    if (level === AbilityConstant.MemoryLevel.MEMORY_LEVEL_CRITICAL) {
+      this.control.call('core.releaseMemory').catch((error: Error) => console.error(error.message))
+    }
   }
 
   private toLinkAddress(cidr: string, family: number): vpnExtension.LinkAddress {
@@ -153,7 +203,7 @@ export default class VpnExtAbility extends VpnExtensionAbility {
       addresses,
       routes,
       dnsAddresses,
-      mtu: 9000,
+      mtu: VPN_MTU,
       isIPv4Accepted: true,
       isIPv6Accepted: options.ipv6,
       isBlocking: !options.allowBypass,
@@ -172,32 +222,15 @@ export default class VpnExtAbility extends VpnExtensionAbility {
     return config
   }
 
-  private toTunAddress(options: VpnOptions): string {
-    const addresses = [IPV4_ADDRESS]
-    if (options.ipv6) {
-      addresses.push(IPV6_ADDRESS)
-    }
-    return addresses.join(',')
+  private toTunAddress(options: VpnOptions): string[] {
+    return options.ipv6 ? [IPV4_ADDRESS, IPV6_ADDRESS] : [IPV4_ADDRESS]
   }
 
-  private toTunDns(options: VpnOptions): string {
+  private toTunDns(options: VpnOptions): string[] {
     if (options.dnsHijacking) {
-      return NET_ANY
+      return options.ipv6 ? [NET_ANY, NET_ANY6] : [NET_ANY]
     }
-    const dns = [DNS]
-    if (options.ipv6) {
-      dns.push(DNS6)
-    }
-    return dns.join(',')
-  }
-
-  private toNetAddress(addr: string): connection.NetAddress {
-    const separator = addr.lastIndexOf(':')
-    const host = addr.slice(0, separator)
-    const port = Number(addr.slice(separator + 1))
-    const address = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host
-    const family = address.includes(':') ? 2 : 1
-    return { address, family, port }
+    return options.ipv6 ? [DNS, DNS6] : [DNS]
   }
 
   private protect(socketFd: number): Promise<void> {
@@ -205,11 +238,6 @@ export default class VpnExtAbility extends VpnExtensionAbility {
       console.log(`Call protect failed <= ${err.message ?? err}`)
       return Promise.reject()
     }) ?? Promise.reject()
-  }
-
-  private resolveUid(protocol: number, source: string, target: string): number {
-    return deviceInfo.sdkApiVersion >= 23 ?
-      connection.getConnectOwnerUidSync(protocol, this.toNetAddress(source), this.toNetAddress(target)) : -1
   }
 
   private sendCallback(remote: rpc.RemoteObject, data: string): void {
@@ -229,55 +257,73 @@ export default class VpnExtAbility extends VpnExtensionAbility {
   }
 
   handleSetEventListener(remote: rpc.RemoteObject): void {
-    setEventListener((callbackData: string) => { this.sendCallback(remote, callbackData) })
+    this.app.onEvent = (frame: string) => this.sendCallback(remote, frame)
   }
 
   handleInvokeMethod(data: string, remote: rpc.RemoteObject): void {
-    invokeMethod((callbackData: string) => { this.sendCallback(remote, callbackData) }, data)
+    this.app.forward(data, (frame: string) => this.sendCallback(remote, frame))
   }
 
   handleStartService(vpnOptions: VpnOptions, runTime: number, remote: rpc.RemoteObject): void {
-    if (vpnOptions.enable) {
-      this.vpnConnection?.generateVpnId().then((vpnId: string) => {
-        const vpnConfig = this.toVpnConfig(vpnOptions)
-        return this.vpnConnection?.create(vpnConfig).then((fd: number) => startTUN(
-          (socketFd: number): Promise<void> => this.protect(socketFd),
-          (protocol: number, source: string, target: string): number => this.resolveUid(protocol, source, target),
-          fd,
-          vpnOptions.stack,
-          this.toTunAddress(vpnOptions),
-          this.toTunDns(vpnOptions),
-        )).then((started: boolean) => {
-          if (!started) {
-            this.vpnConnection?.destroy()
-            throw new Error('Core rejected the TUN file descriptor')
-          }
-          this.vpnId = vpnId
-          this.networkManager?.subscribe(updateDns)
-          this.runTime = runTime !== 0 ? runTime : Date.now()
-        })
-      }).catch((err: Error) => {
-        console.log(`Call startTUN failed <= ${err.message ?? err}`)
-      }).finally(() => {
-        this.sendResult(remote, this.runTime)
-      })
-    } else {
-      this.vpnId = undefined
-      this.networkManager?.subscribe(updateDns)
-      this.runTime = runTime !== 0 ? runTime : Date.now()
-      this.sendResult(remote, this.runTime)
+    this.schedule(async () => {
+      try {
+        await this.startService(vpnOptions, runTime)
+      } catch (error) {
+        console.error((error as Error).message)
+        await this.stopService()
+      }
+    }).finally(() => this.sendResult(remote, this.runTime))
+  }
+
+  private schedule(change: () => Promise<void>): Promise<void> {
+    const next = this.transition.then(change)
+    this.transition = next.catch((error: Error) => console.error(error.message))
+    return next
+  }
+
+  private async startService(options: VpnOptions, runTime: number): Promise<void> {
+    if (options.enable && !this.vpnId) {
+      const connection = this.vpnConnection
+      if (!connection || !setConcordPlatformHost((fd: number) => this.protect(fd))) {
+        throw new Error('Concord could not register the VPN host')
+      }
+      const vpnId = await connection.generateVpnId()
+      const fd = await connection.create(this.toVpnConfig(options))
+      this.vpnId = vpnId
+      const handle = adoptConcordTunFd(fd)
+      if (handle === 0) throw new Error('Concord could not adopt the TUN descriptor')
+      const tun: StartTun = {
+        source: { kind: 'inherited', handle },
+        mtu: VPN_MTU,
+        address: this.toTunAddress(options),
+        dns: this.toTunDns(options),
+      }
+      await this.control.call('tun.start', tun)
     }
+    await this.control.call('engine.start')
+    if (this.runTime === 0) {
+      await this.networkManager?.subscribe((addresses: string) => {
+        const update: NetworkUpdate = { dnsServers: addresses.split(',').filter((address: string) => !!address) }
+        this.control.call('network.update', update).catch((error: Error) => console.error(error.message))
+      })
+    }
+    this.runTime = runTime !== 0 ? runTime : Date.now()
+  }
+
+  private async stopService(): Promise<void> {
+    if (this.vpnId) {
+      await this.control.call('tun.stop').catch((error: Error) => console.error(error.message))
+      await this.vpnConnection?.destroy().catch((error: Error) => console.error(error.message))
+      this.vpnId = undefined
+    }
+    setConcordPlatformHost(null)
+    await this.control.call('engine.stop').catch((error: Error) => console.error(error.message))
+    await this.networkManager?.unsubscribe().catch((error: Error) => console.error(error.message))
+    this.runTime = 0
   }
 
   handleStopService(remote: rpc.RemoteObject): void {
-    (this.vpnId ? stopTun() : Promise.resolve()).then(() => {
-      this.vpnConnection?.destroy().then(() => {
-        this.vpnId = undefined
-        this.networkManager?.unsubscribe()
-        this.runTime = 0
-        this.sendResult(remote, this.runTime)
-      })
-    })
+    this.schedule(() => this.stopService()).finally(() => this.sendResult(remote, this.runTime))
   }
 
   handleGetRunTime(reply: rpc.MessageSequence): void {
@@ -285,7 +331,21 @@ export default class VpnExtAbility extends VpnExtensionAbility {
   }
 
   handleQuickSetup(initParams: string, setupParams: string, remote: rpc.RemoteObject): void {
-    quickSetup((callbackData: string) => { this.sendCallback(remote, callbackData) }, initParams, setupParams)
+    const init = JSON.parse(initParams) as InitParams
+    const setup = JSON.parse(setupParams) as SetupParams | null
+    const config: CoreInit = { home: init['home-dir'], sdkInt: init.version }
+    const apply: ApplyParams = {
+      source: { whole: {
+        path: `${config.home}/config.yaml`,
+        selection: setup?.['selected-map'] ?? {},
+        options: { testUrl: setup?.['test-url'] ?? '' },
+      } },
+    }
+    this.schedule(async () => {
+      await this.control.call('core.init', config)
+      await this.control.call('config.apply', apply)
+      this.sendCallback(remote, '')
+    }).catch((error: Error) => this.sendCallback(remote, error.message))
   }
 }
 

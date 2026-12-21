@@ -1,11 +1,7 @@
 export {
-  invokeMethod,
-  startTUN,
-  quickSetup,
-  setEventListener,
-  getTotalTraffic,
-  getTraffic,
-  stopTun,
-  forceGC,
-  updateDns,
+  openConcordSession,
+  sendConcordFrame,
+  closeConcordSession,
+  adoptConcordTunFd,
+  setConcordPlatformHost,
 } from 'libcore.so'

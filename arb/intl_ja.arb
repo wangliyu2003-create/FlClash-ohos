@@ -167,6 +167,8 @@
   "requests": "リクエスト",
   "recentRequests": "最近のリクエスト",
   "findProcessMode": "プロセス検出",
+  "concordOhosFixedTun": "HarmonyOS 版 Concord は独自の TUN スタックを使用します。",
+  "concordOhosUnavailable": "HarmonyOS 版 Concord では利用できません。",
   "init": "初期化",
   "infiniteTime": "無期限",
   "connections": "接続",

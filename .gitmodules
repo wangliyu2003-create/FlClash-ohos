@@ -2,3 +2,6 @@
 	path = core/Clash.Meta
 	url = git@github.com:tljk/Clash.Meta.git
 	branch = feature/FlClash/release/v0.8.99
+[submodule "concord"]
+	path = concord
+	url = https://github.com/concord-net/concord.git
