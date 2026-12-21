@@ -7,6 +7,7 @@ on:
       - '!concord-ohos'
     tags:
       - 'v*'
+      - '!v*-concord.*'
   workflow_dispatch:
 
 concurrency:

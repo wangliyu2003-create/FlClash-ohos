@@ -106,8 +106,9 @@ class OhosConcord {
           _connections
             ..clear()
             ..addEntries(
-              _objects(snapshot['connections'])
-                  .map((row) => MapEntry(row['id'] as int, row)),
+              _objects(
+                snapshot['connections'],
+              ).map((row) => MapEntry(row['id'] as int, row)),
             );
         } else if (key.startsWith('traffic.')) {
           _traffic[key == 'traffic.true'] = snapshot;
@@ -156,9 +157,9 @@ class OhosConcord {
         final result = await _request('config.validate', {
           'profile': {'path': args},
         });
-        return _objects(result['issues'])
-            .map((issue) => issue['message'])
-            .join('\n');
+        return _objects(
+          result['issues'],
+        ).map((issue) => issue['message']).join('\n');
       case CoreMethod.validateProxies:
         final proxies = args as List;
         final result = await _request('validate.proxies', {'proxies': proxies});
@@ -292,9 +293,9 @@ class OhosConcord {
         await _request('network.reset');
         return true;
       case CoreMethod.getExternalProviders:
-        return _objects((await _request('provider.list'))['providers'])
-            .map(_provider)
-            .toList();
+        return _objects(
+          (await _request('provider.list'))['providers'],
+        ).map(_provider).toList();
       case CoreMethod.getExternalProvider:
         final provider = await _request('provider.get', {'name': args});
         return provider.isEmpty ? null : _provider(provider);

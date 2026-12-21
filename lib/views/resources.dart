@@ -79,8 +79,9 @@ class ResourcesView extends ConsumerWidget {
     return CommonScaffold(
       title: context.appLocalizations.resources,
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16)
-            .copyWith(top: context.appBarInset, bottom: 16),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+        ).copyWith(top: context.appBarInset, bottom: 16),
         children: [
           generateSectionV3(
             title: appLocalizations.geoOptions,

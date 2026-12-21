@@ -45,6 +45,8 @@ jobs:
           pub-cache: true
       - run: bash .github/revert_flutter_ohos.sh
       - run: flutter pub get
+      - name: Check Dart format
+        run: dart format --output=none --set-exit-if-changed lib test tool plugins setup.dart
       - name: Generate localized strings and test the adapter
         run: |
           set -euo pipefail
