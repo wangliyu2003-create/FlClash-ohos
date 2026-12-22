@@ -81,9 +81,14 @@ class TestSetupAction extends SetupAction {
   int trafficResets = 0;
   int applyProfileCalls = 0;
   bool blockCoreCalls = false;
+  bool waitForProfileBeforeStart = false;
+  Completer<bool>? pendingProfile;
   Error? coreRunningError;
   int authorizeCalls = 0;
   AuthorizeCode authorizeResult = AuthorizeCode.none;
+
+  @override
+  bool get startAfterApplyingProfile => waitForProfileBeforeStart;
 
   @override
   Future<AuthorizeCode> authorizeCore() async {
@@ -117,7 +122,8 @@ class TestSetupAction extends SetupAction {
   }) async {
     applyProfileCalls++;
     await preloadInvoke?.call();
-    return true;
+    final pending = pendingProfile;
+    return pending == null || await pending.future;
   }
 }
 
@@ -238,6 +244,51 @@ void main() {
   });
 
   group('run failures', () {
+    test(
+      'HarmonyOS keeps VPN stopped when the active profile is rejected',
+      () async {
+        markInitialized();
+        action.waitForProfileBeforeStart = true;
+        action.pendingProfile = Completer<bool>()..complete(false);
+
+        expect(await action.setRunning(true), isFalse);
+        expect(action.applyProfileCalls, 1);
+        expect(action.coreRunningCalls, isNot(contains(true)));
+        expect(container.read(runTimeProvider), isNull);
+      },
+    );
+
+    test('HarmonyOS starts VPN only after the profile is applied', () async {
+      markInitialized();
+      action.waitForProfileBeforeStart = true;
+      final profile = action.pendingProfile = Completer<bool>();
+
+      final start = action.setRunning(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(action.coreRunningCalls, isEmpty);
+      expect(action.applyProfileCalls, 1);
+      expect(container.read(runTimeProvider), isNull);
+
+      profile.complete(true);
+      expect(await start, isTrue);
+      expect(action.coreRunningCalls, [true]);
+      expect(container.read(runTimeProvider), isNotNull);
+    });
+
+    test('HarmonyOS honors a stop while a profile is being applied', () async {
+      markInitialized();
+      action.waitForProfileBeforeStart = true;
+      final profile = action.pendingProfile = Completer<bool>();
+
+      final start = action.setRunning(true);
+      expect(await action.setRunning(false), isTrue);
+      profile.complete(true);
+
+      expect(await start, isFalse);
+      expect(action.coreRunningCalls, [false]);
+      expect(container.read(runTimeProvider), isNull);
+    });
+
     test('a start the core rejects stops reporting a run time', () async {
       markInitialized();
       action.coreRunningError = StateError('start failed');

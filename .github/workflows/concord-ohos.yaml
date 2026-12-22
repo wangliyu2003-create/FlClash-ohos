@@ -53,7 +53,7 @@ jobs:
           trap 'git restore -- pubspec.yaml' EXIT
           yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.rust_api.build_assets = false' pubspec.yaml
           dart run intl_utils:generate
-          flutter test --no-pub test/core/ohos_concord_test.dart test/common/task_test.dart test/providers/state_derived_test.dart test/views/dashboard/phone_cards_test.dart
+          flutter test --no-pub test/core/ohos_concord_test.dart test/common/task_test.dart test/providers/setup_action_test.dart test/providers/state_derived_test.dart test/views/dashboard/phone_cards_test.dart
       - name: Check the application and package the HAP
         run: |
           flutter analyze --no-fatal-infos

@@ -149,20 +149,28 @@ class SetupAction extends _$SetupAction {
       previousStartTime: _startTime,
     );
     _latestRunRequest = request;
-    _setLocalRunning(running);
+    if (!running || !startAfterApplyingProfile) {
+      _setLocalRunning(running);
+    }
     if (request.initialize) {
       globalState.needInitStatus = false;
     }
     return running ? _start(request) : _stop(request);
   }
 
+  @protected
+  bool get startAfterApplyingProfile => system.isOhos;
+
   Future<bool> _start(_RunRequest request) async {
-    if (request.initialize) {
+    final applyBeforeStart = startAfterApplyingProfile;
+    if (request.initialize || applyBeforeStart) {
       var applied = false;
       try {
         applied = await applyProfile(
           force: true,
-          preloadInvoke: () => _setCoreRunning(request),
+          preloadInvoke: applyBeforeStart
+              ? null
+              : () => _setCoreRunning(request),
         );
       } catch (_) {
         applied = false;
@@ -170,7 +178,10 @@ class SetupAction extends _$SetupAction {
       if (!applied && _isCurrent(request)) {
         await globalState.safeRun(() => setRunning(false));
       }
-      return applied;
+      if (!applied || !applyBeforeStart) {
+        return applied;
+      }
+      if (!_isCurrent(request)) return false;
     }
 
     try {
@@ -179,7 +190,10 @@ class SetupAction extends _$SetupAction {
       _rollbackRunning(request);
       rethrow;
     }
-    if (_isCurrent(request)) {
+    if (applyBeforeStart) {
+      if (!_isCurrent(request)) return false;
+      _setLocalRunning(true);
+    } else if (_isCurrent(request)) {
       applyProfileDebounce(force: true, silence: true);
     }
     return true;
