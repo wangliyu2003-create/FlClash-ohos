@@ -6,8 +6,72 @@ import 'package:fl_clash/core/ohos_concord.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yaml/yaml.dart';
 
 void main() {
+  test(
+    'the applied profile keeps the imported proxies and routing rules',
+    () async {
+      const document = '''
+proxies:
+  - {name: Example, type: socks5, server: 192.0.2.1, port: 1080}
+proxy-groups:
+  - {name: Select, type: select, proxies: [Example]}
+proxy-providers:
+  Local:
+    type: inline
+    payload: [{name: Backup, type: socks5, server: 192.0.2.2, port: 1080}]
+rules:
+  - DOMAIN,example.com,Select
+  - MATCH,DIRECT
+sub-rules:
+  nested: ["MATCH,Select"]
+''';
+      final core = OhosConcord((request) async {
+        final result = switch (request['method']) {
+          'profile.inspect' => {
+            'config': <String, Object?>{'mode': 'rule'},
+            'proxies': 1,
+            'proxyGroups': 1,
+            'rules': 2,
+          },
+          'profile.preview' => {'document': document},
+          _ => <String, Object?>{},
+        };
+        return {'id': request['id'], 'result': result};
+      }, (_) {});
+
+      final response = await core.invoke(
+        const CoreMethodCall(
+          method: CoreMethod.getConfig,
+          arguments: '/app/files/profiles/example.yaml',
+        ),
+      );
+      final config = response.unwrap<Map<String, dynamic>>()!;
+      final applied = await makeRealProfileTask(
+        MakeRealProfileState(
+          profilesPath: '/app/files/profiles',
+          profileId: 1,
+          rawConfig: {...config, 'rules': config['rule']}..remove('rule'),
+          realPatchConfig: const PatchClashConfig(),
+          overrideDns: false,
+          overrideNtp: false,
+          appendSystemDns: false,
+          proxyGroups: const [],
+          rules: const [],
+          addedRules: const [],
+          defaultUA: 'FlClash-Test',
+        ),
+      );
+      final yaml = loadYaml(applied.yaml) as YamlMap;
+      expect(yaml['proxies'], [containsPair('name', 'Example')]);
+      expect(yaml['proxy-groups'][0]['proxies'], ['Example']);
+      expect(yaml['proxy-providers']['Local']['payload'][0]['name'], 'Backup');
+      expect(yaml['rules'], ['DOMAIN,example.com,Select', 'MATCH,DIRECT']);
+      expect(yaml['sub-rules']['nested'], ['MATCH,Select']);
+    },
+  );
+
   test('applies the existing profile and selected proxies', () async {
     final requests = <Map<String, Object?>>[];
     final core = OhosConcord((request) async {

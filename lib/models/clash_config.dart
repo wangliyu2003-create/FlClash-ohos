@@ -3,7 +3,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/core.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:yaml/yaml.dart';
 
 part 'generated/clash_config.freezed.dart';
 
@@ -285,7 +284,7 @@ extension CustomProxyExt on CustomProxy {
   /// Throws a [FormatException] unless [content] is a mapping that names a
   /// proxy and its type.
   CustomProxy withDefinitionYaml(String content) {
-    final document = _plainYaml(loadYaml(content));
+    final document = yaml.decode(content);
     if (document is! Map<String, Object?> ||
         document['name'] is! String ||
         document['type'] is! String) {
@@ -667,7 +666,7 @@ extension DnsOverrideExt on Dns {
   /// override set. Throws on a key the model does not know or a value it
   /// cannot hold.
   ({Dns dns, Set<DnsOverrideKey> keys}) applyOverrideYaml(String content) {
-    final document = _plainYaml(loadYaml(content));
+    final document = yaml.decode(content);
     if (document == null) {
       return (dns: this, keys: const {});
     }
@@ -714,15 +713,6 @@ extension DnsOverrideExt on Dns {
     return (dns: Dns.fromJson(json), keys: keys);
   }
 }
-
-Object? _plainYaml(Object? node) => switch (node) {
-  YamlMap() => {
-    for (final entry in node.entries)
-      entry.key.toString(): _plainYaml(entry.value),
-  },
-  YamlList() => [for (final item in node) _plainYaml(item)],
-  _ => node,
-};
 
 const _policyKeys = [
   DnsOverrideKey.nameserverPolicy,
@@ -805,7 +795,7 @@ extension NtpOverrideExt on Ntp {
       yaml.encode(overrideJson(keys));
 
   ({Ntp ntp, Set<NtpOverrideKey> keys}) applyOverrideYaml(String content) {
-    final document = _plainYaml(loadYaml(content));
+    final document = yaml.decode(content);
     if (document == null) {
       return (ntp: this, keys: const {});
     }

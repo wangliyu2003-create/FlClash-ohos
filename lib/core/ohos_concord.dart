@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fl_clash/common/yaml.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:path/path.dart' as p;
 
 import 'method.dart';
@@ -169,9 +171,22 @@ class OhosConcord {
         }
         return messages;
       case CoreMethod.getConfig:
-        return (await _request('profile.inspect', {
-          'profile': {'path': args},
-        }))['config'];
+        // Inspection returns counts for the nodes, groups and rules. The
+        // configuration writer needs the complete document to keep them.
+        final preview = await _request('profile.preview', {
+          'compose': {
+            'source': {'path': args},
+          },
+          'document': true,
+        });
+        final document = preview['document'];
+        if (document is! String) {
+          throw const CoreMethodException(
+            code: 'empty_result',
+            message: 'Concord did not return the full profile document',
+          );
+        }
+        return compute(_profileConfig, document);
       case CoreMethod.dumpRuleSet:
         return (await _request('ruleSet.dump', {
               'profile': {'path': args},
@@ -440,6 +455,21 @@ class OhosConcord {
 
   void _event(String type, Object? data) =>
       _emit(CoreEvent.fromJson({'type': type, 'data': data}));
+}
+
+_Json _profileConfig(String document) {
+  final config = yaml.decode(document);
+  if (config is! _Json) {
+    throw const CoreMethodException(
+      code: 'invalid_result',
+      message: 'Concord returned a profile that is not a YAML mapping',
+    );
+  }
+  // CoreController reads the legacy wire key before building the runtime YAML.
+  if (config.containsKey('rules')) {
+    config['rule'] = config.remove('rules');
+  }
+  return config;
 }
 
 _Json _object(Object? value) => value is Map ? _Json.from(value) : {};
